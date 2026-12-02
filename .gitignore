@@ -1,0 +1,28 @@
+# Vivado Platform
+**/.Xil
+**/.gen
+**/*.cache
+**/*.hw
+**/*.ip_user_files
+**/*.runs
+**/*.sim
+**/xsim.dir
+*.dcp
+*.jou
+*.log
+*.pb
+*.str
+*.wdb
+*.wcfg
+
+# Editor
+**/.vscode
+
+# Windows
+Thumbs.db
+
+# Others
+**/.agent
+**/.dsh
+**/.github
+**/.temp
