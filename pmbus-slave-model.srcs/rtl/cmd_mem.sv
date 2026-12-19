@@ -15,15 +15,21 @@ module cmd_mem (
     input  logic [15:0] read_addr_i,
     output logic [7:0]  read_memdata_o
 );
+
+    logic [7:0] read_memdata;
+
     /* Command memory */
     (* ram_style = "block" *) logic [7:0] cmd_mem [0:65535];
 
-    /* Read & Write */
+    /* Read & write */
     always_ff @(posedge clk_i) begin
-        read_memdata_o <= cmd_mem[read_addr_i];
+        read_memdata <= cmd_mem[read_addr_i];
         if (rst_n_i && write_en_i) begin
             cmd_mem[write_addr_i] <= write_memdata_i;
         end
     end
+
+    /* Connect output ports */
+    assign read_memdata_o = read_memdata;
 
 endmodule

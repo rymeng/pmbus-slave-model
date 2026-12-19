@@ -13,17 +13,23 @@ module byte_mem (
     input  logic [7:0] write_memdata_i,
     output logic [7:0] read_memdata_o
 );
+
+    logic [7:0] read_memdata;
+
     /* Byte memory */
     logic [7:0] byte_mem;
 
-    /* Read & Write */
+    /* Read & write */
     always_ff @(posedge clk_i) begin
-        read_memdata_o <= byte_mem;
+        read_memdata <= byte_mem;
         if (!rst_n_i) begin
             byte_mem <= 8'd0;
         end else if (write_en_i) begin
             byte_mem <= write_memdata_i;
         end
     end
+
+    /* Connect output ports */
+    assign read_memdata_o = read_memdata;
 
 endmodule
