@@ -11,26 +11,33 @@ module pmbus_exec (
     input  logic        rst_n_i,
     /* Write signals */
     input  logic        exec_write_pulse_i,
-    input  pmbus_pkg::pmbus_mem_type_t exec_write_mem_type_i,
+    input  pmbus_pkg::mem_type_t exec_write_mem_type_i,
     input  logic [7:0]  exec_write_cmd_i,
     input  logic [15:0] exec_write_extcmd_i,
-    input  logic [8:0]  exec_write_data_length_i,
+    input  logic [7:0]  exec_write_data_length_i,
     input  logic [7:0]  exec_write_data_bytes_i [0:254],
     output logic        exec_write_busy_o,
     /* Read signals */
     input  logic        exec_read_en_i,
-    input  pmbus_pkg::pmbus_mem_type_t exec_read_mem_type_i,
+    input  pmbus_pkg::mem_type_t exec_read_mem_type_i,
     input  logic [7:0]  exec_read_cmd_i,
     input  logic [15:0] exec_read_extcmd_i,
-    input  logic        core_read_data_consumed_pulse_i,
-    input  logic        core_read_msg_stop_pulse_i,
+    input  logic        exec_read_data_consumed_pulse_i,
+    input  logic        exec_read_done_pulse_i,
     output logic        exec_read_data_valid_o,
-    output logic [8:0]  exec_read_data_length_o,
+    output logic [7:0]  exec_read_data_length_o,
     output logic [7:0]  exec_read_data_byte_o,
     output logic        exec_read_data_overflow_o
 );
     /* Import package */
     import pmbus_pkg::*;
+
+    /* Prepare output signals */
+    logic       exec_write_busy;
+    logic       exec_read_data_valid;
+    logic [7:0] exec_read_data_length;
+    logic [7:0] exec_read_data_byte;
+    logic       exec_read_data_overflow;
 
     /* Byte memory */
     logic       byte_mem_write_en;
@@ -79,65 +86,64 @@ module pmbus_exec (
         .read_memdata_o  (extcmd_mem_read_memdata)
     );
 
-    /* Command read message counter memory */
-    logic       cmd_read_msg_cnt_write_en;
-    logic [7:0] cmd_read_msg_cnt_write_addr;
-    logic [8:0] cmd_read_msg_cnt_write_memdata;
-    logic [8:0] cmd_read_msg_cnt_read_memdata;
+    /* Count read messages per command */
+    logic       cmd_txmsg_cnt_write_en;
+    logic [7:0] cmd_txmsg_cnt_write_addr;
+    logic [8:0] cmd_txmsg_cnt_write_memdata;
+    logic [8:0] cmd_txmsg_cnt_read_memdata;
 
-    cmd_readmsg_cnt_mem cmd_readmsg_cnt_mem_instance (
+    cmd_txmsg_cnt_mem cmd_txmsg_cnt_mem_instance (
         .clk_i           (clk_i),
         .rst_n_i         (rst_n_i),
-        .write_en_i      (cmd_read_msg_cnt_write_en),
-        .write_addr_i    (cmd_read_msg_cnt_write_addr),
-        .write_memdata_i (cmd_read_msg_cnt_write_memdata),
+        .write_en_i      (cmd_txmsg_cnt_write_en),
+        .write_addr_i    (cmd_txmsg_cnt_write_addr),
+        .write_memdata_i (cmd_txmsg_cnt_write_memdata),
         .read_addr_i     (exec_read_cmd_i),
-        .read_memdata_o  (cmd_read_msg_cnt_read_memdata)
+        .read_memdata_o  (cmd_txmsg_cnt_read_memdata)
     );
 
-    /* Extended command read message counter memory */
-    logic        extcmd_read_msg_cnt_write_en;
-    logic [15:0] extcmd_read_msg_cnt_write_addr;
-    logic [3:0]  extcmd_read_msg_cnt_write_memdata;
-    logic [3:0]  extcmd_read_msg_cnt_read_memdata;
+    /* Count read messages per extended command */
+    logic        extcmd_txmsg_cnt_write_en;
+    logic [15:0] extcmd_txmsg_cnt_write_addr;
+    logic [3:0]  extcmd_txmsg_cnt_write_memdata;
+    logic [3:0]  extcmd_txmsg_cnt_read_memdata;
 
-    extcmd_readmsg_cnt_mem extcmd_readmsg_cnt_mem_instance (
+    extcmd_txmsg_cnt_mem extcmd_txmsg_cnt_mem_instance (
         .clk_i           (clk_i),
         .rst_n_i         (rst_n_i),
-        .write_en_i      (extcmd_read_msg_cnt_write_en),
-        .write_addr_i    (extcmd_read_msg_cnt_write_addr),
-        .write_memdata_i (extcmd_read_msg_cnt_write_memdata),
+        .write_en_i      (extcmd_txmsg_cnt_write_en),
+        .write_addr_i    (extcmd_txmsg_cnt_write_addr),
+        .write_memdata_i (extcmd_txmsg_cnt_write_memdata),
         .read_addr_i     (exec_read_extcmd_i),
-        .read_memdata_o  (extcmd_read_msg_cnt_read_memdata)
+        .read_memdata_o  (extcmd_txmsg_cnt_read_memdata)
     );
 
     /* Generate write driver signals */
-    pmbus_mem_type_t write_mem_type;
-    logic        write_busy;
+    mem_type_t write_mem_type;
     logic [7:0]  write_cmd;
     logic [15:0] write_extcmd;
-    logic [8:0]  write_data_length;
+    logic [7:0]  write_data_length;
     logic [8:0]  write_data_idx;
     logic [7:0]  write_data_buffer [0:254];
 
     always_ff @(posedge clk_i) begin
         if (!rst_n_i) begin
-            write_busy <= 1'b0;
+            exec_write_busy <= 1'b0;
             write_mem_type <= PMBUS_MEM_BYTE;
             write_cmd <= 8'h0;
             write_extcmd <= 16'h0;
-            write_data_length <= 9'd0;
+            write_data_length <= 8'd0;
             write_data_idx <= 9'd0;
         end else begin
-            if (write_busy) begin
-                if (write_data_idx + 1'd1 >= write_data_length) begin
-                    write_busy <= 1'b0;
+            if (exec_write_busy) begin
+                if (write_data_idx + 1'd1 >= {1'b0, write_data_length}) begin
+                    exec_write_busy <= 1'b0;
                 end else begin
                     write_data_idx <= write_data_idx + 1'd1;
                 end
             end else begin
-                if (exec_write_pulse_i && (exec_write_data_length_i != 9'd0)) begin
-                    write_busy <= 1'b1;
+                if (exec_write_pulse_i && (exec_write_data_length_i != 8'd0)) begin
+                    exec_write_busy <= 1'b1;
                     write_mem_type <= exec_write_mem_type_i;
                     write_cmd <= exec_write_cmd_i;
                     write_extcmd <= exec_write_extcmd_i;
@@ -151,30 +157,28 @@ module pmbus_exec (
         end
     end
 
-    assign exec_write_busy_o = write_busy;
-
     /* Generate byte memory write signal */
-    assign byte_mem_write_en = write_busy && write_mem_type == PMBUS_MEM_BYTE;
+    assign byte_mem_write_en = exec_write_busy && write_mem_type == PMBUS_MEM_BYTE;
     assign byte_mem_write_memdata = write_data_buffer[write_data_idx];
 
     /* Generate command memory write signal */
-    assign cmd_mem_write_en = write_busy && write_mem_type == PMBUS_MEM_CMD;
+    assign cmd_mem_write_en = exec_write_busy && write_mem_type == PMBUS_MEM_CMD;
     assign cmd_mem_write_addr = {write_cmd, 8'h00} + write_data_idx;
     assign cmd_mem_write_memdata = write_data_buffer[write_data_idx];
 
     /* Generate extended command memory write signal */
-    assign extcmd_mem_write_en = write_busy && write_mem_type == PMBUS_MEM_EXTCMD;
+    assign extcmd_mem_write_en = exec_write_busy && write_mem_type == PMBUS_MEM_EXTCMD;
     assign extcmd_mem_write_addr = {write_extcmd, 1'h0} + write_data_idx;
     assign extcmd_mem_write_memdata = write_data_buffer[write_data_idx];
 
     /* Read latched parameter */
-    pmbus_mem_type_t read_mem_type;
+    mem_type_t read_mem_type;
     logic [7:0]  read_cmd;
     logic [15:0] read_extcmd;
 
     /* Read state */
-    logic       read_active;
-    logic       process_call_read_phase_active;
+    logic       exec_read_active;
+    logic       exec_read_process_call_active;
     logic [8:0] read_data_idx;
     logic [7:0] read_memdata;
 
@@ -186,12 +190,15 @@ module pmbus_exec (
             PMBUS_MEM_BYTE: begin
                 read_memdata = byte_mem_read_memdata;
             end
+
             PMBUS_MEM_CMD: begin
                 read_memdata = cmd_mem_read_memdata;
             end
+
             PMBUS_MEM_EXTCMD: begin
                 read_memdata = extcmd_mem_read_memdata;
             end
+
         endcase
     end
 
@@ -230,7 +237,7 @@ module pmbus_exec (
                 end
 
                 MEM_READ_FETCH: begin
-                    if (!write_busy) begin
+                    if (!exec_write_busy) begin
                         read_state_next = MEM_READ_BUSY;
                     end
                 end
@@ -240,7 +247,7 @@ module pmbus_exec (
                 end
 
                 MEM_READ_READY: begin
-                    if (core_read_data_consumed_pulse_i) begin
+                    if (exec_read_data_consumed_pulse_i) begin
                         read_state_next = MEM_READ_FETCH;
                     end
                 end
@@ -248,88 +255,91 @@ module pmbus_exec (
                 default: begin
                     read_state_next = MEM_READ_IDLE;
                 end
+
             endcase
         end
     end
 
     always_ff @(posedge clk_i) begin
         if (!rst_n_i) begin
-            read_active <= 1'b0;
-            process_call_read_phase_active <= 1'b0;
+            exec_read_active <= 1'b0;
+            exec_read_process_call_active <= 1'b0;
             read_mem_type <= PMBUS_MEM_BYTE;
             read_cmd <= 8'd0;
             read_extcmd <= 16'd0;
             read_data_idx <= 9'd0;
-            exec_read_data_length_o <= 9'd1;
-            exec_read_data_byte_o <= 8'd0;
-            exec_read_data_overflow_o <= 1'b0;
+            exec_read_data_length <= 8'd1;
+            exec_read_data_byte <= 8'd0;
+            exec_read_data_overflow <= 1'b0;
         end else begin
             if (!exec_read_en_i) begin
-                read_active <= 1'b0;
-                process_call_read_phase_active <= 1'b0;
+                exec_read_active <= 1'b0;
+                exec_read_process_call_active <= 1'b0;
                 read_mem_type <= PMBUS_MEM_BYTE;
                 read_cmd <= 8'd0;
                 read_extcmd <= 16'd0;
                 read_data_idx <= 9'd0;
-                exec_read_data_length_o <= 9'd1;
-                exec_read_data_byte_o <= 8'd0;
-                exec_read_data_overflow_o <= 1'b0;
+                exec_read_data_length <= 8'd1;
+                exec_read_data_byte <= 8'd0;
+                exec_read_data_overflow <= 1'b0;
             end else begin
-                if (!read_active) begin
-                    read_active <= 1'b1;
-                    process_call_read_phase_active <= exec_write_pulse_i;
+                if (!exec_read_active) begin
+                    exec_read_active <= 1'b1;
+                    exec_read_process_call_active <= exec_write_pulse_i;
                     read_mem_type <= exec_read_mem_type_i;
                     read_cmd <= exec_read_cmd_i;
                     read_extcmd <= exec_read_extcmd_i;
                     read_data_idx <= 9'd0;
                     if (exec_read_mem_type_i == PMBUS_MEM_EXTCMD) begin
-                        if (extcmd_read_msg_cnt_read_memdata < 4'd8) begin
-                            exec_read_data_length_o <= 9'd1;
+                        if (extcmd_txmsg_cnt_read_memdata < 4'd8) begin
+                            exec_read_data_length <= 8'd1;
                         end else begin
-                            exec_read_data_length_o <= 9'd2;
+                            exec_read_data_length <= 8'd2;
                         end
                     end else if (exec_read_mem_type_i == PMBUS_MEM_BYTE) begin
-                        exec_read_data_length_o <= 9'd1;
+                        exec_read_data_length <= 8'd1;
                     end else begin
                         if (exec_write_pulse_i) begin
-                            exec_read_data_length_o <= exec_write_data_length_i;
+                            exec_read_data_length <= exec_write_data_length_i;
                         end else begin
-                            if (cmd_read_msg_cnt_read_memdata < 9'd8) begin
-                                exec_read_data_length_o <= 9'd1;
-                            end else if (cmd_read_msg_cnt_read_memdata < 9'd16) begin
-                                exec_read_data_length_o <= 9'd2;
-                            end else if ((cmd_read_msg_cnt_read_memdata >= 9'd16) && (cmd_read_msg_cnt_read_memdata <= 9'd267)) begin
-                                exec_read_data_length_o <= cmd_read_msg_cnt_read_memdata - 9'd13;
-                            end else if (cmd_read_msg_cnt_read_memdata >= 9'd268) begin
-                                exec_read_data_length_o <= 9'd255;
+                            if (cmd_txmsg_cnt_read_memdata < 9'd8) begin
+                                exec_read_data_length <= 8'd1;
+                            end else if (cmd_txmsg_cnt_read_memdata < 9'd16) begin
+                                exec_read_data_length <= 8'd2;
+                            end else if ((cmd_txmsg_cnt_read_memdata >= 9'd16) && (cmd_txmsg_cnt_read_memdata <= 9'd267)) begin
+                                exec_read_data_length <= 8'(cmd_txmsg_cnt_read_memdata - 9'd13);
+                            end else if (cmd_txmsg_cnt_read_memdata >= 9'd268) begin
+                                exec_read_data_length <= 8'd255;
                             end else begin
-                                exec_read_data_length_o <= 9'd1;
+                                exec_read_data_length <= 8'd1;
                             end
                         end
                     end
-                    exec_read_data_byte_o <= 8'd0;
-                    exec_read_data_overflow_o <= 1'b0;
+                    exec_read_data_byte <= 8'd0;
+                    exec_read_data_overflow <= 1'b0;
                 end else begin
                     case (read_state)
                         MEM_READ_BUSY: begin
-                            if (read_data_idx >= exec_read_data_length_o) begin
-                                exec_read_data_byte_o <= READ_MSG_OVERFLOW_PADDING_BYTE;
-                                exec_read_data_overflow_o <= 1'b1;
+                            if (read_data_idx >= {1'b0, exec_read_data_length}) begin
+                                exec_read_data_byte <= TXMSG_OVERFLOW_PADDING_BYTE;
+                                exec_read_data_overflow <= 1'b1;
                             end else begin
-                                exec_read_data_byte_o <= read_memdata;
-                                exec_read_data_overflow_o <= 1'b0;
+                                exec_read_data_byte <= read_memdata;
+                                exec_read_data_overflow <= 1'b0;
                             end
                         end
 
                         MEM_READ_READY: begin
-                            if (core_read_data_consumed_pulse_i) begin
+                            if (exec_read_data_consumed_pulse_i) begin
                                 if (read_data_idx != 9'h1ff) begin
                                     read_data_idx <= read_data_idx + 1'b1;
                                 end
                             end
                         end
+
                         default: begin
                         end
+
                     endcase
                 end
             end
@@ -338,63 +348,71 @@ module pmbus_exec (
 
     /* Output read valid signal */
     always_comb begin
-        exec_read_data_valid_o = 1'b0;
+        exec_read_data_valid = 1'b0;
+
         if (read_state == MEM_READ_READY) begin
-            exec_read_data_valid_o = 1'b1;
+            exec_read_data_valid = 1'b1;
         end
     end
 
-    /* Refresh command read message counter memory (exclude [block] process call) */
+    /* Count command reads except process calls */
     always_comb begin
-        cmd_read_msg_cnt_write_en = 1'b0;
-        cmd_read_msg_cnt_write_addr = exec_write_cmd_i;
-        cmd_read_msg_cnt_write_memdata = 9'd0;
+        cmd_txmsg_cnt_write_en = 1'b0;
+        cmd_txmsg_cnt_write_addr = exec_write_cmd_i;
+        cmd_txmsg_cnt_write_memdata = 9'd0;
 
         if (exec_write_mem_type_i == PMBUS_MEM_CMD) begin
             if (exec_write_pulse_i) begin
-                cmd_read_msg_cnt_write_en = 1'b1;
-                cmd_read_msg_cnt_write_addr = exec_write_cmd_i;
-                cmd_read_msg_cnt_write_memdata = 9'd0;
+                cmd_txmsg_cnt_write_en = 1'b1;
+                cmd_txmsg_cnt_write_addr = exec_write_cmd_i;
+                cmd_txmsg_cnt_write_memdata = 9'd0;
             end
         end
 
         if (read_mem_type == PMBUS_MEM_CMD) begin
-            if (read_active && !process_call_read_phase_active && core_read_msg_stop_pulse_i) begin
-                cmd_read_msg_cnt_write_en = 1'b1;
-                cmd_read_msg_cnt_write_addr = read_cmd;
-                if (cmd_read_msg_cnt_read_memdata < 9'd268) begin
-                    cmd_read_msg_cnt_write_memdata = cmd_read_msg_cnt_read_memdata + 9'd1;
+            if (exec_read_active && !exec_read_process_call_active && exec_read_done_pulse_i) begin
+                cmd_txmsg_cnt_write_en = 1'b1;
+                cmd_txmsg_cnt_write_addr = read_cmd;
+                if (cmd_txmsg_cnt_read_memdata < 9'd268) begin
+                    cmd_txmsg_cnt_write_memdata = cmd_txmsg_cnt_read_memdata + 9'd1;
                 end else begin
-                    cmd_read_msg_cnt_write_memdata = 9'd0;
+                    cmd_txmsg_cnt_write_memdata = 9'd0;
                 end
             end
         end
     end
 
-    /* Refresh extended command read message counter memory (exclude [block] process call) */
+    /* Count extended command reads except process calls */
     always_comb begin
-        extcmd_read_msg_cnt_write_en = 1'b0;
-        extcmd_read_msg_cnt_write_addr = exec_write_extcmd_i;
-        extcmd_read_msg_cnt_write_memdata = 4'd0;
+        extcmd_txmsg_cnt_write_en = 1'b0;
+        extcmd_txmsg_cnt_write_addr = exec_write_extcmd_i;
+        extcmd_txmsg_cnt_write_memdata = 4'd0;
 
         if (exec_write_mem_type_i == PMBUS_MEM_EXTCMD) begin
             if (exec_write_pulse_i) begin
-                extcmd_read_msg_cnt_write_en = 1'b1;
-                extcmd_read_msg_cnt_write_addr = exec_write_extcmd_i;
-                extcmd_read_msg_cnt_write_memdata = 4'd0;
+                extcmd_txmsg_cnt_write_en = 1'b1;
+                extcmd_txmsg_cnt_write_addr = exec_write_extcmd_i;
+                extcmd_txmsg_cnt_write_memdata = 4'd0;
             end
         end
 
         if (read_mem_type == PMBUS_MEM_EXTCMD) begin
-            if (read_active
-                && !process_call_read_phase_active
-                && core_read_msg_stop_pulse_i
+            if (exec_read_active
+                && !exec_read_process_call_active
+                && exec_read_done_pulse_i
             ) begin
-                extcmd_read_msg_cnt_write_en = 1'b1;
-                extcmd_read_msg_cnt_write_addr = read_extcmd;
-                extcmd_read_msg_cnt_write_memdata = extcmd_read_msg_cnt_read_memdata + 4'd1;
+                extcmd_txmsg_cnt_write_en = 1'b1;
+                extcmd_txmsg_cnt_write_addr = read_extcmd;
+                extcmd_txmsg_cnt_write_memdata = extcmd_txmsg_cnt_read_memdata + 4'd1;
             end
         end
     end
+
+    /* Connect output ports */
+    assign exec_write_busy_o = exec_write_busy;
+    assign exec_read_data_valid_o = exec_read_data_valid;
+    assign exec_read_data_length_o = exec_read_data_length;
+    assign exec_read_data_byte_o = exec_read_data_byte;
+    assign exec_read_data_overflow_o = exec_read_data_overflow;
 
 endmodule
