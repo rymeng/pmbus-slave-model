@@ -15,10 +15,19 @@ module pmbus_sampler (
     output logic sda_sample_o,
     output logic scl_rising_o,
     output logic scl_falling_o,
-    output logic start_detected_o,
-    output logic stop_detected_o
+    output logic start_pulse_o,
+    output logic stop_pulse_o
 );
-    /* Trible flip-flop synchronizer */
+
+    /* Prepare output signals */
+    logic scl_sample;
+    logic sda_sample;
+    logic scl_rising;
+    logic scl_falling;
+    logic start_pulse;
+    logic stop_pulse;
+
+    /* Triple flip-flop synchronizer */
     logic scl_sync1;
     logic scl_sync2;
     logic scl_sync3;
@@ -45,43 +54,51 @@ module pmbus_sampler (
         end
     end
 
-    assign scl_sample_o = scl_sync2;
-    assign sda_sample_o = sda_sync2;
+    assign scl_sample = scl_sync2;
+    assign sda_sample = sda_sync2;
 
     /* Generate SCL rising edge signal */
     always_comb begin
+        scl_rising = 1'b0;
+
         if (scl_sync2 && !scl_sync3) begin
-            scl_rising_o = 1'b1;
-        end else begin
-            scl_rising_o = 1'b0;
+            scl_rising = 1'b1;
         end
     end
 
-    /* Generate SDA rising edge signal */
+    /* Generate SCL falling edge signal */
     always_comb begin
+        scl_falling = 1'b0;
+
         if (!scl_sync2 && scl_sync3) begin
-            scl_falling_o = 1'b1;
-        end else begin
-            scl_falling_o = 1'b0;
+            scl_falling = 1'b1;
         end
     end
 
     /* Generate START condition signal */
     always_comb begin
+        start_pulse = 1'b0;
+
         if ((scl_sync2) && (!sda_sync2 && sda_sync3)) begin
-            start_detected_o = 1'b1;
-        end else begin
-            start_detected_o = 1'b0;
+            start_pulse = 1'b1;
         end
     end
 
     /* Generate STOP condition signal */
     always_comb begin
+        stop_pulse = 1'b0;
+
         if ((scl_sync2) && (sda_sync2 && !sda_sync3)) begin
-            stop_detected_o = 1'b1;
-        end else begin
-            stop_detected_o = 1'b0;
+            stop_pulse = 1'b1;
         end
     end
+
+    /* Connect output ports */
+    assign scl_sample_o = scl_sample;
+    assign sda_sample_o = sda_sample;
+    assign scl_rising_o = scl_rising;
+    assign scl_falling_o = scl_falling;
+    assign start_pulse_o = start_pulse;
+    assign stop_pulse_o = stop_pulse;
 
 endmodule
