@@ -12,9 +12,12 @@ module alert_controller #(
     input  logic clk_i,
     input  logic rst_n_i,
     input  logic alert_button_i,
-    input  logic ara_acknowledged_i,
-    output logic alert_pending_o
+    input  logic alert_event_clear_pulse_i,
+    output logic alert_event_pending_o
 );
+
+    logic alert_event_pending;
+
     /* Debounce (1 ms) */
     localparam int unsigned DEBOUNCE_CNT_LIMIT = CLOCK_FREQUENCY_HZ / 1000 - 1;
 
@@ -46,25 +49,28 @@ module alert_controller #(
     /* Generate press confirmed signal */
     logic press_confirmed;
     always_comb begin
+        press_confirmed = 1'b0;
+
         if (!button_sync2 && button_stable && (debounce_cnt == DEBOUNCE_CNT_LIMIT)) begin
             press_confirmed = 1'b1;
-        end else begin
-            press_confirmed = 1'b0;
         end
     end
 
     /* Refresh alert pending signal */
     always_ff @(posedge clk_i) begin
         if (!rst_n_i) begin
-            alert_pending_o <= 1'b0;
+            alert_event_pending <= 1'b0;
         end else begin
             if (press_confirmed) begin
-                alert_pending_o <= 1'b1;
+                alert_event_pending <= 1'b1;
             end
-            if (ara_acknowledged_i && !press_confirmed) begin
-                alert_pending_o <= 1'b0;
+            if (alert_event_clear_pulse_i && !press_confirmed) begin
+                alert_event_pending <= 1'b0;
             end
         end
     end
+
+    /* Connect output ports */
+    assign alert_event_pending_o = alert_event_pending;
 
 endmodule
