@@ -14,32 +14,40 @@ package pmbus_pkg;
     localparam logic        READ = 1'b1;
     localparam logic [6:0]  DEVICE_ADDR = 7'h5a;
     localparam logic [6:0]  ALERT_RESP_ADDR = 7'h0c;
+    localparam logic [3:0]  ACK_BIT_IDX = 4'b1111;
     localparam logic [16:0] FAULT_INJECT_BYTE_IDX_LIMIT = 17'h10000;
     localparam logic [7:0]  FAULT_INJECT_PEC_ERR_MASK = 8'h01;
     localparam logic [1:0]  FAULT_INJECT_NONE = 2'd0;
     localparam logic [1:0]  FAULT_INJECT_NACK = 2'd1;
     localparam logic [1:0]  FAULT_INJECT_PEC_ERR = 2'd2;
     localparam logic [1:0]  FAULT_INJECT_CLOCK_STRETCH_TIMEOUT = 2'd3;
-    localparam logic [7:0]  READ_MSG_OVERFLOW_PADDING_BYTE = 8'h00;
+    localparam logic [7:0]  TXMSG_OVERFLOW_PADDING_BYTE = 8'h00;
 
     /* Memory type */
     typedef enum logic [1:0] {
         PMBUS_MEM_BYTE,
         PMBUS_MEM_CMD,
         PMBUS_MEM_EXTCMD
-    } pmbus_mem_type_t;
+    } mem_type_t;
 
     /* PMBus slave machine */
     typedef enum logic [3:0] {
         IDLE,
-        RX,
-        SLAVE_ACK_SETUP,
-        SLAVE_ACK_SMP,
-        SLAVE_ACK_DONE,
-        TX,
-        MASTER_ACK_SETUP,
-        MASTER_ACK_SMP,
-        MASTER_ACK_DONE,
+        START_HOLD,
+
+        SLAVE_RX_LOW,
+        SLAVE_RX_HIGH,
+        SLAVE_ACK_LOW,
+        SLAVE_ACK_HIGH,
+
+        SLAVE_TX_PEND,
+        SLAVE_TX_SETUP,
+        SLAVE_TX_HOLD,
+        SLAVE_TX_LOW,
+        SLAVE_TX_HIGH,
+        MASTER_ACK_LOW,
+        MASTER_ACK_HIGH,
+
         IGNORE
     } pmbus_slave_state_t;
 
