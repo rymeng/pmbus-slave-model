@@ -1,12 +1,12 @@
 /**
- * @file    alert_controller.sv
+ * @file    pmbus_alert_subcore.sv
  * @author  Rainer Yutai Meng
  * @license GPL-3.0-or-later
  */
 
 `timescale 1ns / 1ps
 
-module alert_controller #(
+module pmbus_alert_subcore #(
     parameter int unsigned CLOCK_FREQUENCY_HZ = 50_000_000
 ) (
     input  logic clk_i,
@@ -41,7 +41,7 @@ module alert_controller #(
                 button_stable <= button_sync2;
                 debounce_cnt <= 32'd0;
             end else begin
-                debounce_cnt <= debounce_cnt + 1'b1;
+                debounce_cnt <= debounce_cnt + 32'd1;
             end
         end
     end
