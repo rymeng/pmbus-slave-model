@@ -130,8 +130,8 @@ module pmbus_exec (
         if (!rst_n_i) begin
             exec_write_busy <= 1'b0;
             write_mem_type <= PMBUS_MEM_BYTE;
-            write_cmd <= 8'h0;
-            write_extcmd <= 16'h0;
+            write_cmd <= 8'h00;
+            write_extcmd <= 16'h0000;
             write_data_length <= 8'd0;
             write_data_idx <= 9'd0;
         end else begin
@@ -139,7 +139,7 @@ module pmbus_exec (
                 if (write_data_idx + 1'd1 >= {1'b0, write_data_length}) begin
                     exec_write_busy <= 1'b0;
                 end else begin
-                    write_data_idx <= write_data_idx + 1'd1;
+                    write_data_idx <= write_data_idx + 9'd1;
                 end
             end else begin
                 if (exec_write_pulse_i && (exec_write_data_length_i != 8'd0)) begin
@@ -158,17 +158,38 @@ module pmbus_exec (
     end
 
     /* Generate byte memory write signal */
-    assign byte_mem_write_en = exec_write_busy && write_mem_type == PMBUS_MEM_BYTE;
+    always_comb begin
+        byte_mem_write_en = 1'b0;
+
+        if (exec_write_busy && (write_mem_type == PMBUS_MEM_BYTE)) begin
+            byte_mem_write_en = 1'b1;
+        end
+    end
+
     assign byte_mem_write_memdata = write_data_buffer[write_data_idx];
 
     /* Generate command memory write signal */
-    assign cmd_mem_write_en = exec_write_busy && write_mem_type == PMBUS_MEM_CMD;
+    always_comb begin
+        cmd_mem_write_en = 1'b0;
+
+        if (exec_write_busy && (write_mem_type == PMBUS_MEM_CMD)) begin
+            cmd_mem_write_en = 1'b1;
+        end
+    end
+
     assign cmd_mem_write_addr = {write_cmd, 8'h00} + write_data_idx;
     assign cmd_mem_write_memdata = write_data_buffer[write_data_idx];
 
     /* Generate extended command memory write signal */
-    assign extcmd_mem_write_en = exec_write_busy && write_mem_type == PMBUS_MEM_EXTCMD;
-    assign extcmd_mem_write_addr = {write_extcmd, 1'h0} + write_data_idx;
+    always_comb begin
+        extcmd_mem_write_en = 1'b0;
+
+        if (exec_write_busy && (write_mem_type == PMBUS_MEM_EXTCMD)) begin
+            extcmd_mem_write_en = 1'b1;
+        end
+    end
+
+    assign extcmd_mem_write_addr = {write_extcmd, 1'b0} + write_data_idx;
     assign extcmd_mem_write_memdata = write_data_buffer[write_data_idx];
 
     /* Read latched parameter */
@@ -184,7 +205,7 @@ module pmbus_exec (
 
     /* Select read data from 3 memory */
     always_comb begin
-        read_memdata = 8'd0;
+        read_memdata = 8'h00;
 
         case (read_mem_type)
             PMBUS_MEM_BYTE: begin
@@ -204,7 +225,7 @@ module pmbus_exec (
 
     /* Generate command memory & extended command memory read address */
     assign cmd_mem_read_addr = {read_cmd, 8'h00} + read_data_idx;
-    assign extcmd_mem_read_addr = {read_extcmd, 1'h0} + read_data_idx;
+    assign extcmd_mem_read_addr = {read_extcmd, 1'b0} + read_data_idx;
 
     /* Read FSM */
     typedef enum logic [1:0] {
@@ -262,33 +283,33 @@ module pmbus_exec (
 
     always_ff @(posedge clk_i) begin
         if (!rst_n_i) begin
+            exec_read_data_length <= 8'd1;
+            exec_read_data_byte <= 8'h00;
+            exec_read_data_overflow <= 1'b0;
+            read_mem_type <= PMBUS_MEM_BYTE;
+            read_cmd <= 8'h00;
+            read_extcmd <= 16'h0000;
             exec_read_active <= 1'b0;
             exec_read_process_call_active <= 1'b0;
-            read_mem_type <= PMBUS_MEM_BYTE;
-            read_cmd <= 8'd0;
-            read_extcmd <= 16'd0;
             read_data_idx <= 9'd0;
-            exec_read_data_length <= 8'd1;
-            exec_read_data_byte <= 8'd0;
-            exec_read_data_overflow <= 1'b0;
         end else begin
             if (!exec_read_en_i) begin
+                exec_read_data_length <= 8'd1;
+                exec_read_data_byte <= 8'h00;
+                exec_read_data_overflow <= 1'b0;
+                read_mem_type <= PMBUS_MEM_BYTE;
+                read_cmd <= 8'h00;
+                read_extcmd <= 16'h0000;
                 exec_read_active <= 1'b0;
                 exec_read_process_call_active <= 1'b0;
-                read_mem_type <= PMBUS_MEM_BYTE;
-                read_cmd <= 8'd0;
-                read_extcmd <= 16'd0;
                 read_data_idx <= 9'd0;
-                exec_read_data_length <= 8'd1;
-                exec_read_data_byte <= 8'd0;
-                exec_read_data_overflow <= 1'b0;
             end else begin
                 if (!exec_read_active) begin
-                    exec_read_active <= 1'b1;
-                    exec_read_process_call_active <= exec_write_pulse_i;
                     read_mem_type <= exec_read_mem_type_i;
                     read_cmd <= exec_read_cmd_i;
                     read_extcmd <= exec_read_extcmd_i;
+                    exec_read_active <= 1'b1;
+                    exec_read_process_call_active <= exec_write_pulse_i;
                     read_data_idx <= 9'd0;
                     if (exec_read_mem_type_i == PMBUS_MEM_EXTCMD) begin
                         if (extcmd_txmsg_cnt_read_memdata < 4'd8) begin
@@ -315,7 +336,7 @@ module pmbus_exec (
                             end
                         end
                     end
-                    exec_read_data_byte <= 8'd0;
+                    exec_read_data_byte <= 8'h00;
                     exec_read_data_overflow <= 1'b0;
                 end else begin
                     case (read_state)
@@ -332,7 +353,7 @@ module pmbus_exec (
                         MEM_READ_READY: begin
                             if (exec_read_data_consumed_pulse_i) begin
                                 if (read_data_idx != 9'h1ff) begin
-                                    read_data_idx <= read_data_idx + 1'b1;
+                                    read_data_idx <= read_data_idx + 9'd1;
                                 end
                             end
                         end
@@ -370,7 +391,9 @@ module pmbus_exec (
         end
 
         if (read_mem_type == PMBUS_MEM_CMD) begin
-            if (exec_read_active && !exec_read_process_call_active && exec_read_done_pulse_i) begin
+            if (!exec_read_process_call_active
+                && exec_read_active && exec_read_done_pulse_i
+            ) begin
                 cmd_txmsg_cnt_write_en = 1'b1;
                 cmd_txmsg_cnt_write_addr = read_cmd;
                 if (cmd_txmsg_cnt_read_memdata < 9'd268) begin
@@ -397,9 +420,8 @@ module pmbus_exec (
         end
 
         if (read_mem_type == PMBUS_MEM_EXTCMD) begin
-            if (exec_read_active
-                && !exec_read_process_call_active
-                && exec_read_done_pulse_i
+            if (!exec_read_process_call_active
+                && exec_read_active && exec_read_done_pulse_i
             ) begin
                 extcmd_txmsg_cnt_write_en = 1'b1;
                 extcmd_txmsg_cnt_write_addr = read_extcmd;
