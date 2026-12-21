@@ -15,8 +15,8 @@ module pmbus_sampler (
     output logic sda_sample_o,
     output logic scl_rising_o,
     output logic scl_falling_o,
-    output logic start_pulse_o,
-    output logic stop_pulse_o
+    output logic start_pulse_raw_o,
+    output logic stop_pulse_raw_o
 );
 
     /* Prepare output signals */
@@ -24,8 +24,8 @@ module pmbus_sampler (
     logic sda_sample;
     logic scl_rising;
     logic scl_falling;
-    logic start_pulse;
-    logic stop_pulse;
+    logic start_pulse_raw;
+    logic stop_pulse_raw;
 
     /* Triple flip-flop synchronizer */
     logic scl_sync1;
@@ -77,19 +77,19 @@ module pmbus_sampler (
 
     /* Generate START condition signal */
     always_comb begin
-        start_pulse = 1'b0;
+        start_pulse_raw = 1'b0;
 
         if ((scl_sync2) && (!sda_sync2 && sda_sync3)) begin
-            start_pulse = 1'b1;
+            start_pulse_raw = 1'b1;
         end
     end
 
     /* Generate STOP condition signal */
     always_comb begin
-        stop_pulse = 1'b0;
+        stop_pulse_raw = 1'b0;
 
         if ((scl_sync2) && (sda_sync2 && !sda_sync3)) begin
-            stop_pulse = 1'b1;
+            stop_pulse_raw = 1'b1;
         end
     end
 
@@ -98,7 +98,7 @@ module pmbus_sampler (
     assign sda_sample_o = sda_sample;
     assign scl_rising_o = scl_rising;
     assign scl_falling_o = scl_falling;
-    assign start_pulse_o = start_pulse;
-    assign stop_pulse_o = stop_pulse;
+    assign start_pulse_raw_o = start_pulse_raw;
+    assign stop_pulse_raw_o = stop_pulse_raw;
 
 endmodule
