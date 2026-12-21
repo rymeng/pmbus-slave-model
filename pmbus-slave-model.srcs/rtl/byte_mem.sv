@@ -23,9 +23,11 @@ module byte_mem (
     always_ff @(posedge clk_i) begin
         read_memdata <= byte_mem;
         if (!rst_n_i) begin
-            byte_mem <= 8'd0;
-        end else if (write_en_i) begin
-            byte_mem <= write_memdata_i;
+            byte_mem <= 8'h00;
+        end else begin
+            if (write_en_i) begin
+                byte_mem <= write_memdata_i;
+            end
         end
     end
 
