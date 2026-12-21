@@ -10,8 +10,10 @@ package pmbus_pkg;
     /* Constants */
     localparam logic        ACK = 1'b0;
     localparam logic        NACK = 1'b1;
-    localparam logic        WRITE = 1'b0;
-    localparam logic        READ = 1'b1;
+    localparam logic        MASTER_WRITE = 1'b0;
+    localparam logic        MASTER_READ = 1'b1;
+    localparam logic        WITH_PEC = 1'b1;
+    localparam logic        WITHOUT_PEC = 1'b0;
     localparam logic [6:0]  DEVICE_ADDR = 7'h5a;
     localparam logic [6:0]  ALERT_RESP_ADDR = 7'h0c;
     localparam logic [3:0]  ACK_BIT_IDX = 4'b1111;
@@ -33,16 +35,16 @@ package pmbus_pkg;
     /* PMBus slave machine */
     typedef enum logic [3:0] {
         IDLE,
-        START_HOLD,
+        START,
 
         SLAVE_RX_LOW,
         SLAVE_RX_HIGH,
         SLAVE_ACK_LOW,
         SLAVE_ACK_HIGH,
 
-        SLAVE_TX_PEND,
-        SLAVE_TX_SETUP,
-        SLAVE_TX_HOLD,
+        SLAVE_TX_WAIT,
+        SLAVE_TX_LOAD,
+        SLAVE_TX_MSB_DRV,
         SLAVE_TX_LOW,
         SLAVE_TX_HIGH,
         MASTER_ACK_LOW,
@@ -60,9 +62,9 @@ package pmbus_pkg;
         val = data_out ^ data_in;
         for (int bit_idx = 0; bit_idx < 8; bit_idx = bit_idx + 1) begin
             if (val[7]) begin
-                val = (val << 1) ^ 8'h07;
+                val = (val << 1'd1) ^ 8'h07;
             end else begin
-                val = val << 1;
+                val = val << 1'd1;
             end
         end
         return val;
