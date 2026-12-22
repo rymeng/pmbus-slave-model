@@ -149,7 +149,7 @@ module pmbus_core #(
     logic groupcmd_data_cnt_err;
     logic groupcmd_pec_err;
 
-    /* Define exec read signals */
+    /* Define read signals for the executing model */
     logic        exec_read_en;
     mem_type_t   exec_read_mem_type;
     logic [7:0]  exec_read_cmd;
@@ -157,7 +157,7 @@ module pmbus_core #(
     logic        exec_read_data_consumed_pulse;
     logic        exec_read_done_pulse;
 
-    /* Define exec write signals */
+    /* Define write signals for the executing model */
     logic        exec_write_pulse;
     mem_type_t   exec_write_mem_type;
     logic [7:0]  exec_write_cmd;
@@ -165,7 +165,7 @@ module pmbus_core #(
     logic [7:0]  exec_write_data_length;
     logic [7:0]  exec_write_data_bytes [0:254];
 
-    /* Define group command exec write signals */
+    /* Define group command write signals for the executing model */
     logic       groupcmd_exec_write_pulse;
     mem_type_t  groupcmd_exec_write_mem_type;
     logic [7:0] groupcmd_exec_write_cmd;
@@ -308,7 +308,7 @@ module pmbus_core #(
         end
     end
 
-    /* Stretch SCL for TX setup, exec or fault injection */
+    /* Stretch SCL for TX setup, the executing model or fault injection */
     always_comb begin
         scl_drv_low = 1'b0;
 
