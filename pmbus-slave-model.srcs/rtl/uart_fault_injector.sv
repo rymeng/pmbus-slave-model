@@ -13,19 +13,19 @@ module uart_fault_injector #(
     input  logic        clk_i,
     input  logic        rst_n_i,
     input  logic        uart_rx_i,
-    output logic        fault_nack_armed_o,
-    output logic        fault_bad_pec_armed_o,
-    output logic        fault_stretch_armed_o,
+    output logic        fault_inject_nack_req_o,
     output logic [15:0] fault_inject_nack_byte_idx_o,
+    output logic        fault_inject_pec_err_req_o,
+    output logic        fault_inject_clock_stretch_timeout_req_o,
     output logic [15:0] fault_inject_clock_stretch_timeout_byte_idx_o,
     output logic [3:0]  fault_inject_clock_stretch_timeout_bit_idx_o
 );
 
     /* Prepare output signals */
-    logic        fault_nack_armed;
-    logic        fault_bad_pec_armed;
-    logic        fault_stretch_armed;
+    logic        fault_inject_nack_req;
     logic [15:0] fault_inject_nack_byte_idx;
+    logic        fault_inject_pec_err_req;
+    logic        fault_inject_clock_stretch_timeout_req;
     logic [15:0] fault_inject_clock_stretch_timeout_byte_idx;
     logic [3:0]  fault_inject_clock_stretch_timeout_bit_idx;
 
@@ -148,10 +148,10 @@ module uart_fault_injector #(
 
     always_ff @(posedge clk_i) begin
         if (!rst_n_i) begin
-            fault_nack_armed <= 1'b0;
-            fault_bad_pec_armed <= 1'b0;
-            fault_stretch_armed <= 1'b0;
+            fault_inject_nack_req <= 1'b0;
             fault_inject_nack_byte_idx <= 16'd0;
+            fault_inject_pec_err_req <= 1'b0;
+            fault_inject_clock_stretch_timeout_req <= 1'b0;
             fault_inject_clock_stretch_timeout_byte_idx <= 16'd0;
             fault_inject_clock_stretch_timeout_bit_idx <= 4'd0;
             uart_rx_sync2 <= 1'b1;
@@ -163,9 +163,9 @@ module uart_fault_injector #(
             uart_rx_sync1 <= 1'b1;
             received_position <= 16'd0;
         end else begin
-            fault_nack_armed <= 1'b0;
-            fault_bad_pec_armed <= 1'b0;
-            fault_stretch_armed <= 1'b0;
+            fault_inject_nack_req <= 1'b0;
+            fault_inject_pec_err_req <= 1'b0;
+            fault_inject_clock_stretch_timeout_req <= 1'b0;
             uart_rx_sync2 <= uart_rx_sync1;
             uart_rx_sync1 <= uart_rx_i;
             if (cmd_state != WAIT_OPCODE) begin
@@ -205,7 +205,7 @@ module uart_fault_injector #(
                             case (cmd_state)
                                 WAIT_OPCODE: begin
                                     if (received_byte == 8'hf2) begin
-                                        fault_bad_pec_armed <= 1'b1;
+                                        fault_inject_pec_err_req <= 1'b1;
                                     end else if ((received_byte == 8'hf1) || (received_byte == 8'hf3)) begin
                                         received_opcode <= received_byte;
                                     end
@@ -218,7 +218,7 @@ module uart_fault_injector #(
                                 WAIT_POSITION_LOW: begin
                                     received_position[7:0] <= received_byte;
                                     if (received_opcode == 8'hf1) begin
-                                        fault_nack_armed <= 1'b1;
+                                        fault_inject_nack_req <= 1'b1;
                                         fault_inject_nack_byte_idx <= {received_position[15:8], received_byte};
                                     end else begin
                                         fault_inject_clock_stretch_timeout_byte_idx <= {received_position[15:8], received_byte};
@@ -227,7 +227,7 @@ module uart_fault_injector #(
 
                                 WAIT_BIT_POSITION: begin
                                     if ((received_byte <= 8'd7) || (received_byte == {4'b0, pmbus_pkg::ACK_BIT_IDX})) begin
-                                        fault_stretch_armed <= 1'b1;
+                                        fault_inject_clock_stretch_timeout_req <= 1'b1;
                                         fault_inject_clock_stretch_timeout_bit_idx <= received_byte[3:0];
                                     end
                                 end
@@ -244,10 +244,10 @@ module uart_fault_injector #(
     end
 
     /* Connect output ports */
-    assign fault_nack_armed_o = fault_nack_armed;
-    assign fault_bad_pec_armed_o = fault_bad_pec_armed;
-    assign fault_stretch_armed_o = fault_stretch_armed;
+    assign fault_inject_nack_req_o = fault_inject_nack_req;
     assign fault_inject_nack_byte_idx_o = fault_inject_nack_byte_idx;
+    assign fault_inject_pec_err_req_o = fault_inject_pec_err_req;
+    assign fault_inject_clock_stretch_timeout_req_o = fault_inject_clock_stretch_timeout_req;
     assign fault_inject_clock_stretch_timeout_byte_idx_o = fault_inject_clock_stretch_timeout_byte_idx;
     assign fault_inject_clock_stretch_timeout_bit_idx_o = fault_inject_clock_stretch_timeout_bit_idx;
 
