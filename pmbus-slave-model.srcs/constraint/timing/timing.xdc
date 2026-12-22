@@ -5,9 +5,9 @@
 create_clock -period 20.000 -name clk_i [get_ports {clk_i}]
 
 set_property ASYNC_REG TRUE [get_cells -hier -regexp {
-    {.*pec_en(_meta)?_reg(\[[0-9]\])?}
-    {.*extcmd_en(_meta)?_reg(\[[0-9]\])?}
-    {.*addr_mask(_meta)?_reg(\[[0-9]\])?}
+    {.*pec_en(_raw)?_reg(\[[0-9]\])?}
+    {.*extcmd_en(_raw)?_reg(\[[0-9]\])?}
+    {.*addr_mask(_raw)?_reg(\[[0-9]\])?}
     {.*button_sync[12]_reg(\[[0-9]\])?}
     {.*uart_rx_sync[12]_reg(\[[0-9]\])?}
     {.*scl_sync[12]_reg(\[[0-9]\])?}
@@ -25,9 +25,9 @@ set_false_path \
         sda_io
     }] \
     -to   [get_cells -hier -regexp {
-        {.*pec_en_meta_reg(\[[0-9]\])?}
-        {.*extcmd_en_meta_reg(\[[0-9]\])?}
-        {.*addr_mask_meta_reg(\[[0-9]\])?}
+        {.*pec_en_raw_reg(\[[0-9]\])?}
+        {.*extcmd_en_raw_reg(\[[0-9]\])?}
+        {.*addr_mask_raw_reg(\[[0-9]\])?}
         {.*button_sync1_reg(\[[0-9]\])?}
         {.*uart_rx_sync1_reg(\[[0-9]\])?}
         {.*scl_sync1_reg(\[[0-9]\])?}
