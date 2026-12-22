@@ -65,7 +65,7 @@ module pmbus_groupcmd_subcore (
     logic groupcmd_confirmed;
     logic groupcmd_valid;
 
-    /* Define exec write signals */
+    /* Define write signals for the executing model */
     logic       exec_write_pulse;
     mem_type_t  exec_write_mem_type;
     logic [7:0] exec_write_cmd;

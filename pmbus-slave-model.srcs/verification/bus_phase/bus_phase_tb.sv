@@ -83,7 +83,7 @@ module bus_phase_tb;
     end
 
     /* Each transfer has an RX address followed by data and PEC.
-       Both counters park at D7 during ACK and while the other side is active. */
+       Both bit indices park at D7 during ACK and while the other side is active. */
     task automatic check_indices(input int position);
         logic [2:0] rx_expected;
         logic [2:0] tx_expected;
