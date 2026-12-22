@@ -76,10 +76,10 @@ module pmbus_master_model #(
         .pec_en_i           (pec_en),
         .addr_mask_i        (addr_mask),
         .extcmd_en_i        (extcmd),
-        .uart_rx_i          (uart_rx),
         .alert_button_i     (alert_button),
         .pec_err_n_o        (pec_err_n),
         .data_cnt_err_n_o   (data_cnt_err_n),
+        .uart_rx_i          (uart_rx),
         .heartbeat_o        (),
         .scl_io             (scl),
         .sda_io             (sda),
@@ -676,7 +676,7 @@ module pmbus_master_model #(
         end
     endtask
 
-    /* Identical padding bytes can hide duplicate Exec consumption. */
+    /* Identical padding bytes can hide repeated reads from the executing model. */
     int unsigned padding_consumed = 0;
     always @(posedge clk) begin
         if (dut.exec_read_data_consumed_pulse && dut.exec_read_data_overflow) begin
