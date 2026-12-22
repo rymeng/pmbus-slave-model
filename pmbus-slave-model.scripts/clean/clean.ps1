@@ -24,7 +24,7 @@ function Test-KeptFile {
     param([string]$RelativePath)
     if ($RelativePath -match '^[^/]+\.xpr$') { return $true }
     if ($RelativePath -eq '.gitignore' -or $RelativePath -eq 'LICENSE') { return $true }
-    if ($RelativePath -eq 'README.md') { return $true }
+    if ($RelativePath -eq 'README.md' -or $RelativePath -eq 'README_CHN.md') { return $true }
     if ($RelativePath -match '^(hardware|doc)/') { return $true }
     if ($RelativePath -match '^\.agent/' -or $RelativePath -match '^\.vscode/') { return $true }
     if ($RelativePath -eq 'pmbus-slave-model.scripts/build/build.tcl') { return $true }
