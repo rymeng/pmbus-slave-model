@@ -672,6 +672,86 @@ void main(void)
             }
         }
 
+        if (alert_event) {
+            alert_event = false;
+
+            /* Refresh transfer round */
+            ++xfer_round;
+            printf("%08lu,", test_round);
+            printf("%08lu,", xfer_round);
+            printf("Alert Response,");
+            printf(",");
+
+            /* Clear RX buffer parameters */
+            rx_pos = 0UL;
+
+            /* Clear events */
+            end_of_message = false;
+            nack = false;
+            scl_low_timeout = false;
+            scl_high_timeout = false;
+            pec_err = false;
+            data_cnt_err = false;
+
+            /* Start master-read transfer */
+            HWREG(PMBUSA_BASE + PMBUS_O_PMBCCR) = (0x1UL << PMBUS_PMBCCR_BYTE_COUNT_S)
+                | (PMBUS_ALERT_RESPONSE_ADDR << PMBUS_PMBCCR_TARGET_ADDR_S)
+                | PMBUS_PMBCCR_RW;
+
+            /* Wait for EOM or fault */
+            while (1) {
+                /* EOM */
+                if (end_of_message) {
+                    break;
+                }
+
+                /* Master-report fault detected */
+                if (nack || scl_low_timeout || scl_high_timeout) {
+                    break;
+                }
+
+                /* Slave-report fault reported */
+                if (pec_err || data_cnt_err) {
+                    break;
+                }
+            }
+
+            /* Determine */
+            bool alert_response_passed = end_of_message && (rx_pos == 1UL)
+                && !nack && !scl_low_timeout && !scl_high_timeout && !pec_err && !data_cnt_err;
+
+            if (rx_buf[0] != (PMBUS_SLAVE_ADDR << 1UL)) {
+                alert_response_passed = false;
+            }
+
+            if (alert_response_passed) {
+                printf("PASS,");
+                printf("OK,");
+                printf("%08lu\r\n", failure_cnt);
+            } else {
+                printf("FAIL,");
+
+                /* Refresh failure counter */
+                ++failure_cnt;
+
+                /* Report fail type */
+                if (nack) {
+                    printf("NACK,");
+                } else if (pec_err) {
+                    printf("PEC Error,");
+                } else if (data_cnt_err) {
+                    printf("Data Cnt Error,");
+                } else if (scl_low_timeout) {
+                    printf("SCL Low Timeout,");
+                } else if (scl_high_timeout) {
+                    printf("SCL High Timeout,");
+                } else {
+                    printf("Data Mismatch,");
+                }
+                printf("%08lu\r\n", failure_cnt);
+            }
+        }
+
         if (write_xfer == SEND_BYTE) {
             if (write_xfer_passed) {
                 /* Refresh transfer round */
@@ -751,6 +831,86 @@ void main(void)
                         printf("Data Mismatch,");
                     }
                     printf("%08lu\r\n", failure_cnt);
+                }
+
+                if (alert_event) {
+                    alert_event = false;
+
+                    /* Refresh transfer round */
+                    ++xfer_round;
+                    printf("%08lu,", test_round);
+                    printf("%08lu,", xfer_round);
+                    printf("Alert Response,");
+                    printf(",");
+
+                    /* Clear RX buffer parameters */
+                    rx_pos = 0UL;
+
+                    /* Clear events */
+                    end_of_message = false;
+                    nack = false;
+                    scl_low_timeout = false;
+                    scl_high_timeout = false;
+                    pec_err = false;
+                    data_cnt_err = false;
+
+                    /* Start master-read transfer */
+                    HWREG(PMBUSA_BASE + PMBUS_O_PMBCCR) = (0x1UL << PMBUS_PMBCCR_BYTE_COUNT_S)
+                        | (PMBUS_ALERT_RESPONSE_ADDR << PMBUS_PMBCCR_TARGET_ADDR_S)
+                        | PMBUS_PMBCCR_RW;
+
+                    /* Wait for EOM or fault */
+                    while (1) {
+                        /* EOM */
+                        if (end_of_message) {
+                            break;
+                        }
+
+                        /* Master-report fault detected */
+                        if (nack || scl_low_timeout || scl_high_timeout) {
+                            break;
+                        }
+
+                        /* Slave-report fault reported */
+                        if (pec_err || data_cnt_err) {
+                            break;
+                        }
+                    }
+
+                    /* Determine */
+                    bool alert_response_passed = end_of_message && (rx_pos == 1UL)
+                        && !nack && !scl_low_timeout && !scl_high_timeout && !pec_err && !data_cnt_err;
+
+                    if (rx_buf[0] != (PMBUS_SLAVE_ADDR << 1UL)) {
+                        alert_response_passed = false;
+                    }
+
+                    if (alert_response_passed) {
+                        printf("PASS,");
+                        printf("OK,");
+                        printf("%08lu\r\n", failure_cnt);
+                    } else {
+                        printf("FAIL,");
+
+                        /* Refresh failure counter */
+                        ++failure_cnt;
+
+                        /* Report fail type */
+                        if (nack) {
+                            printf("NACK,");
+                        } else if (pec_err) {
+                            printf("PEC Error,");
+                        } else if (data_cnt_err) {
+                            printf("Data Cnt Error,");
+                        } else if (scl_low_timeout) {
+                            printf("SCL Low Timeout,");
+                        } else if (scl_high_timeout) {
+                            printf("SCL High Timeout,");
+                        } else {
+                            printf("Data Mismatch,");
+                        }
+                        printf("%08lu\r\n", failure_cnt);
+                    }
                 }
             }
         } else {
@@ -876,6 +1036,86 @@ void main(void)
                         }
                         printf("%08lu\r\n", failure_cnt);
                     }
+
+                    if (alert_event) {
+                        alert_event = false;
+
+                        /* Refresh transfer round */
+                        ++xfer_round;
+                        printf("%08lu,", test_round);
+                        printf("%08lu,", xfer_round);
+                        printf("Alert Response,");
+                        printf(",");
+
+                        /* Clear RX buffer parameters */
+                        rx_pos = 0UL;
+
+                        /* Clear events */
+                        end_of_message = false;
+                        nack = false;
+                        scl_low_timeout = false;
+                        scl_high_timeout = false;
+                        pec_err = false;
+                        data_cnt_err = false;
+
+                        /* Start master-read transfer */
+                        HWREG(PMBUSA_BASE + PMBUS_O_PMBCCR) = (0x1UL << PMBUS_PMBCCR_BYTE_COUNT_S)
+                            | (PMBUS_ALERT_RESPONSE_ADDR << PMBUS_PMBCCR_TARGET_ADDR_S)
+                            | PMBUS_PMBCCR_RW;
+
+                        /* Wait for EOM or fault */
+                        while (1) {
+                            /* EOM */
+                            if (end_of_message) {
+                                break;
+                            }
+
+                            /* Master-report fault detected */
+                            if (nack || scl_low_timeout || scl_high_timeout) {
+                                break;
+                            }
+
+                            /* Slave-report fault reported */
+                            if (pec_err || data_cnt_err) {
+                                break;
+                            }
+                        }
+
+                        /* Determine */
+                        bool alert_response_passed = end_of_message && (rx_pos == 1UL)
+                            && !nack && !scl_low_timeout && !scl_high_timeout && !pec_err && !data_cnt_err;
+
+                        if (rx_buf[0] != (PMBUS_SLAVE_ADDR << 1UL)) {
+                            alert_response_passed = false;
+                        }
+
+                        if (alert_response_passed) {
+                            printf("PASS,");
+                            printf("OK,");
+                            printf("%08lu\r\n", failure_cnt);
+                        } else {
+                            printf("FAIL,");
+
+                            /* Refresh failure counter */
+                            ++failure_cnt;
+
+                            /* Report fail type */
+                            if (nack) {
+                                printf("NACK,");
+                            } else if (pec_err) {
+                                printf("PEC Error,");
+                            } else if (data_cnt_err) {
+                                printf("Data Cnt Error,");
+                            } else if (scl_low_timeout) {
+                                printf("SCL Low Timeout,");
+                            } else if (scl_high_timeout) {
+                                printf("SCL High Timeout,");
+                            } else {
+                                printf("Data Mismatch,");
+                            }
+                            printf("%08lu\r\n", failure_cnt);
+                        }
+                    }
                 }
             }
         }
@@ -931,7 +1171,11 @@ __interrupt void pmbusa_isr(void)
     }
 
     if (pmbusa_status & PMBUS_PMBSTS_EOM) {
-        rx_pec_valid = (pmbusa_status & PMBUS_PMBSTS_PEC_VALID) != 0UL;
+        if (pmbusa_status & PMBUS_PMBSTS_PEC_VALID) {
+            rx_pec_valid = true;
+        } else {
+            rx_pec_valid = false;
+        }
         end_of_message = true;
     }
 
