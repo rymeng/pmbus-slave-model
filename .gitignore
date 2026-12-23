@@ -1,6 +1,23 @@
+# Agents
+**/.agent
+**/.claude
+**/.dsh
+**/.mcp.json
+**/CLAUDE.md
+
+# Editor
+**/.vscode
+**/.settings
+
+# Software sub-projects build folder
+**/build*
+
+# Software tool-chain
+**/.clangd
+
 # Vivado Platform
-**/.Xil
 **/.gen
+**/.Xil
 **/*.cache
 **/*.hw
 **/*.ip_user_files
@@ -16,14 +33,9 @@
 *.wcfg
 dfx_runtime.txt
 
-# Editor
-**/.vscode
-
 # Windows
 Thumbs.db
 
 # Others
-**/.agent
-**/.dsh
 **/.github
 **/.temp
